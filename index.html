@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>صانع الفيديو الواقعي</title>
+<style>
+  :root{--bg:#14141f;--card:#1f1f2e;--card2:#262638;--line:#383850;--accent:#e11d48;--text:#f5f5f7;--muted:#9a9ab0;--ok:#22c55e;--warn:#fbbf24;--err:#f87171}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);padding:14px 12px 28px;-webkit-text-size-adjust:100%}
+  .container{max-width:760px;margin:0 auto}
+  h1{text-align:center;font-size:22px;margin:6px 0 4px}
+  .sub{text-align:center;color:var(--muted);font-size:14px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 12px;color:var(--muted);font-weight:600}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
+  select,textarea,input[type=file]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-family:inherit;font-size:16px}
+  textarea{min-height:64px;resize:vertical}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .sl{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:8px}
+  .scene{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .scene-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+  .scene-title{font-weight:700}
+  .scene-state{font-size:12px;color:var(--muted)}
+  .scene-state.ok{color:var(--ok)}
+  .scene-state.bad{color:var(--err)}
+  .fileinfo{font-size:12px;color:var(--muted);margin-top:6px;word-break:break-word;min-height:14px}
+  button{padding:14px 16px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;touch-action:manipulation;width:100%}
+  button.secondary{background:#3a3a52}
+  button.small{width:auto;padding:9px 14px;font-size:14px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .actions{display:grid;gap:10px;margin-top:12px}
+  .stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+  canvas{width:100%;height:100%;display:block}
+  .progress{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:12px}
+  .progress span{display:block;height:100%;width:0;background:var(--accent)}
+  .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:8px;gap:8px}
+  .status{text-align:center;margin-top:10px;font-size:14px;color:var(--muted);min-height:20px}
+  .err{color:var(--err);font-size:13px;margin-top:8px;min-height:18px;text-align:center}
+  .warn{color:var(--warn);font-size:13px;margin-top:6px;min-height:16px}
+  video#preview{width:100%;margin-top:12px;border-radius:12px;background:#000}
+  .hidden{display:none!important}
+  .proj{margin-bottom:14px}
+  .proj input[type=text]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-family:inherit;font-size:16px}
+  .proj-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .proj-row button{flex:1}
+  @media (max-width:560px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>صانع الفيديو الواقعي</h1>
+  <div class="sub">ارفع المشاهد وصوت التعليق، وشوف النتيجة قبل ما تسجلها</div>
+
+  <div class="card">
+    <h2>الإعدادات</h2>
+    <div class="row">
+      <div>
+        <label for="lang">لغة صوت المعاينة</label>
+        <select id="lang">
+          <option value="ar">عربي</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <div>
+        <label for="sceneCount">عدد المشاهد</label>
+        <select id="sceneCount"></select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <div>
+        <div class="sl"><span>صوت الفيديو الأصلي</span><span id="origVal">40%</span></div>
+        <input type="range" id="origVol" min="0" max="1" step="0.05" value="0.4">
+      </div>
+      <div>
+        <div class="sl"><span>صوت التعليق</span><span id="narVal">100%</span></div>
+        <input type="range" id="narVol" min="0" max="1" step="0.05" value="1">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>المشاهد</h2>
+    <div class="proj">
+      <label for="projName">اسم المشروع</label>
+      <input type="text" id="projName" placeholder="مثال: فيديو الرحلة" maxlength="60">
+      <div class="proj-row">
+        <button class="small" id="saveProjBtn">💾 حفظ المشروع</button>
+        <button class="small secondary" id="newProjBtn">➕ مشروع جديد</button>
+      </div>
+      <label for="projList">المشاريع المحفوظة على الجهاز</label>
+      <select id="projList"></select>
+      <div class="proj-row">
+        <button class="small secondary" id="openProjBtn">📂 فتح المشروع</button>
+        <button class="small secondary" id="delProjBtn">🗑 حذف المشروع</button>
+      </div>
+      <div class="fileinfo" id="projMsg"></div>
+    </div>
+    <div id="scenes"></div>
+  </div>
+
+  <div class="card">
+    <h2>المعاينة والتسجيل</h2>
+    <div class="stage"><canvas id="canvas" width="1280" height="720"></canvas></div>
+    <div class="progress"><span id="bar"></span></div>
+    <div class="meta"><span id="sceneInfo">—</span><span id="timeInfo">00:00 / 00:00</span></div>
+    <div class="status" id="status">ارفع مشهد واحد على الأقل، وبعدين اضغط "تشغيل المعاينة"</div>
+    <div class="err" id="err"></div>
+    <div class="warn" id="warn"></div>
+    <a id="dlLink" class="hidden" href="#" style="display:block;text-align:center;color:var(--warn);margin-top:10px;font-size:14px">لو زر التحميل ماشتغلش، اضغط هنا مطوّلاً واختار "حفظ الفيديو"</a>
+    <video id="preview" class="hidden" controls playsinline></video>
+    <div class="actions">
+      <button id="playBtn">▶ تشغيل المعاينة</button>
+      <button id="makeBtn" class="secondary">🎬 اصنع الفيديو</button>
+      <button id="stopBtn" class="secondary" disabled>⏹ إيقاف</button>
+      <button id="downloadBtn" disabled>⬇ تحميل الفيديو</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var W = 1280, H = 720, SCENE_MIN = 3000, FADE = 400, LOAD_TIMEOUT = 10000;
+  function $(id) { return document.getElementById(id); }
+
+  var canvas = $('canvas'), ctx = canvas.getContext('2d');
+  var sceneCount = $('sceneCount'), scenesBox = $('scenes'), langSel = $('lang');
+  var origVol = $('origVol'), narVol = $('narVol');
+  var playBtn = $('playBtn'), makeBtn = $('makeBtn'), stopBtn = $('stopBtn'), downloadBtn = $('downloadBtn');
+  var bar = $('bar'), statusEl = $('status'), errEl = $('err'), warnEl = $('warn');
+  var preview = $('preview'), sceneInfo = $('sceneInfo'), timeInfo = $('timeInfo');
+
+  // Hidden holder keeps media elements in the DOM (needed on iOS/Android for reliable playback)
+  var holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none';
+  document.body.appendChild(holder);
+
+  var scenes = [];          // [{media:{el,kind,url,dur,name,size}|null, audio:{el,url,dur,name,size}|null, text:''}]
+  var busy = false, playing = false, recorder = null, chunks = [];
+  var list = [], totalMs = 0, startT = 0, rafId = 0, curIdx = -1;
+  var lastBlob = null, downloadUrl = null, downloadExt = 'webm';
+
+  // ---------- Options ----------
+  for (var n = 1; n <= 10; n++) {
+    var o = document.createElement('option');
+    o.value = n; o.textContent = n;
+    sceneCount.appendChild(o);
+  }
+  sceneCount.value = 3;
+
+  // ---------- Audio graph ----------
+  var audioCtx = null, audioDest = null, origGain = null, narGain = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      audioDest = audioCtx.createMediaStreamDestination();
+      origGain = audioCtx.createGain();
+      narGain = audioCtx.createGain();
+      origGain.connect(audioDest); origGain.connect(audioCtx.destination);
+      narGain.connect(audioDest);  narGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    origGain.gain.value = +origVol.value;
+    narGain.gain.value = +narVol.value;
+  }
+  function wire(el, gain) {
+    if (!audioCtx || el._wired) return;
+    try { audioCtx.createMediaElementSource(el).connect(gain); el._wired = true; } catch (e) {}
+  }
+
+  // ---------- Loading files ----------
+  function fmtTime(ms) {
+    var s = Math.floor(ms / 1000);
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function describe(file, dur) {
+    var mb = (file.size / 1048576).toFixed(1) + ' MB';
+    return file.name + ' · ' + (dur ? fmtTime(dur) + ' · ' : '') + mb;
+  }
+  function isVideoFile(file) {
+    return file.type.indexOf('video') === 0 || /\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(file.name);
+  }
+
+  function loadMedia(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      if (!isVideoFile(file)) {
+        var img = new Image();
+        img.onload = function () { resolve({ el: img, kind: 'image', url: url, dur: 0, name: file.name, size: file.size }); };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('الصورة دي مش مدعومة، جرّب JPG أو PNG')); };
+        img.src = url;
+        return;
+      }
+      var v = document.createElement('video');
+      v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      v.setAttribute('webkit-playsinline', '');
+      v.preload = 'auto';
+      v.muted = true; // muted until the user presses play; the audio is routed through the graph later
+      holder.appendChild(v);
+      var timer = setTimeout(function () { fail('الفيديو اتأخر في التحميل. جرّب ملف أصغر'); }, LOAD_TIMEOUT);
+      function fail(msg) {
+        clearTimeout(timer);
+        v.remove(); URL.revokeObjectURL(url);
+        reject(new Error(msg));
+      }
+      v.onloadedmetadata = function () {
+        clearTimeout(timer);
+        var d = isFinite(v.duration) ? v.duration * 1000 : 0;
+        resolve({ el: v, kind: 'video', url: url, dur: d, name: file.name, size: file.size });
+      };
+      v.onerror = function () {
+        fail('المتصفح مش قادر يقرأ الفيديو ده. جرّب فيديو بصيغة MP4 (H.264)، وفي الآيفون ممكن تحوّل الـ HEVC لـ MP4 الأول');
+      };
+      v.src = url;
+      v.load();
+    });
+  }
+
+  function loadAudio(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var a = document.createElement('audio');
+      a.preload = 'auto';
+      holder.appendChild(a);
+      var timer = setTimeout(function () { fail('ملف الصوت اتأخر في التحميل'); }, LOAD_TIMEOUT);
+      function fail(msg) { clearTimeout(timer); a.remove(); URL.revokeObjectURL(url); reject(new Error(msg)); }
+      a.onloadedmetadata = function () {
+        clearTimeout(timer);
+        resolve({ el: a, url: url, dur: isFinite(a.duration) ? a.duration * 1000 : 0, name: file.name, size: file.size });
+      };
+      a.onerror = function () { fail('صيغة الصوت دي مش مدعومة. جرّب MP3 أو M4A'); };
+      a.src = url;
+      a.load();
+    });
+  }
+
+  // ---------- Scenes UI (event delegation) ----------
+  function buildBox(i) {
+    var box = document.createElement('div');
+    box.className = 'scene';
+    box.innerHTML =
+      '<div class="scene-head"><span class="scene-title">مشهد ' + (i + 1) + '</span><span class="scene-state" id="st' + i + '"></span></div>' +
+      '<label>الفيديو أو الصورة</label>' +
+      '<input type="file" accept="video/*,image/*" data-i="' + i + '" data-k="media">' +
+      '<div class="fileinfo" id="mi' + i + '"></div>' +
+      '<label>صوت التعليق (اختياري)</label>' +
+      '<input type="file" accept="audio/*" data-i="' + i + '" data-k="audio">' +
+      '<div class="fileinfo" id="ai' + i + '"></div>' +
+      '<label>النص (ترجمة)</label>' +
+      '<textarea data-i="' + i + '" data-k="text" placeholder="اكتب النص هنا"></textarea>' +
+      '<div style="margin-top:10px"><button class="small secondary" data-play="' + i + '">▶ شغّل المشهد ده</button></div>';
+    return box;
+  }
+
+  function refresh(i) {
+    var s = scenes[i], st = $('st' + i);
+    if (!st) return;
+    st.textContent = s.media ? 'جاهز' : 'ناقص ملف';
+    st.className = 'scene-state' + (s.media ? ' ok' : '');
+    var mi = $('mi' + i), ai = $('ai' + i);
+    if (mi) mi.textContent = s.media ? describe(s.media, s.media.dur) : '';
+    if (ai) ai.textContent = s.audio ? describe(s.audio, s.audio.dur) : '';
+  }
+
+  function setSceneState(i, text, cls) {
+    var st = $('st' + i);
+    if (st) { st.textContent = text; st.className = 'scene-state ' + (cls || ''); }
+  }
+
+  function releaseEls(s) {
+    [s && s.media, s && s.audio].forEach(function (m) {
+      if (!m) return;
+      if (m.el.pause) m.el.pause();
+      m.el.remove && m.el.remove();
+      URL.revokeObjectURL(m.url);
+    });
+  }
+
+  function renderScenes() {
+    var count = +sceneCount.value;
+    // release scenes that no longer exist
+    for (var k = count; k < scenes.length; k++) releaseEls(scenes[k]);
+    scenes.length = Math.min(scenes.length, count);
+    scenesBox.innerHTML = '';
+    for (var i = 0; i < count; i++) {
+      if (!scenes[i]) scenes[i] = { media: null, audio: null, text: '' };
+      scenesBox.appendChild(buildBox(i));
+    }
+    scenesBox.querySelectorAll('textarea').forEach(function (t) {
+      t.value = scenes[+t.dataset.i].text;
+    });
+    for (var j = 0; j < count; j++) refresh(j);
+  }
+
+  scenesBox.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.type !== 'file' || !t.files || !t.files[0]) return;
+    var i = +t.dataset.i, file = t.files[0], kind = t.dataset.k;
+    if (kind === 'media') {
+      setSceneState(i, 'جاري التحميل...');
+      loadMedia(file).then(function (m) {
+        releaseEls({ media: scenes[i].media });
+        m.file = file;
+        scenes[i].media = m;
+        refresh(i);
+        errEl.textContent = '';
+      }).catch(function (er) {
+        setSceneState(i, 'فشل التحميل', 'bad');
+        errEl.textContent = er.message;
+      });
+    } else {
+      loadAudio(file).then(function (a) {
+        releaseEls({ audio: scenes[i].audio });
+        a.file = file;
+        scenes[i].audio = a;
+        refresh(i);
+        errEl.textContent = '';
+      }).catch(function (er) {
+        errEl.textContent = er.message;
+      });
+    }
+    t.value = ''; // allow picking the same file again
+  });
+
+  scenesBox.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.tagName === 'TEXTAREA') scenes[+t.dataset.i].text = t.value;
+  });
+
+  scenesBox.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-play]') : null;
+    if (!b || busy) return;
+    var i = +b.dataset.play;
+    var l = buildList([i]);
+    if (!l.length) { errEl.textContent = 'ارفع فيديو أو صورة للمشهد ده الأول'; return; }
+    play(l, false);
+  });
+
+  sceneCount.addEventListener('change', renderScenes);
+  langSel.addEventListener('change', function () { /* only affects speech preview */ });
+  origVol.addEventListener('input', function () {
+    $('origVal').textContent = Math.round(origVol.value * 100) + '%';
+    if (origGain) origGain.gain.value = +origVol.value;
+  });
+  narVol.addEventListener('input', function () {
+    $('narVal').textContent = Math.round(narVol.value * 100) + '%';
+    if (narGain) narGain.gain.value = +narVol.value;
+  });
+
+  // ---------- Playback helpers ----------
+  function buildList(idxs) {
+    var out = [];
+    idxs.forEach(function (i) {
+      var s = scenes[i];
+      if (!s || !s.media) return;
+      var mediaDur = s.media.kind === 'video' ? s.media.dur : 0;
+      var audioDur = s.audio ? s.audio.dur : 0;
+      out.push({
+        i: i,
+        media: s.media,
+        audio: s.audio,
+        text: (s.text || '').trim(),
+        dur: Math.max(SCENE_MIN, mediaDur, audioDur)
+      });
+    });
+    return out;
+  }
+
+  function allSceneIdx() {
+    var r = [];
+    for (var i = 0; i < scenes.length; i++) r.push(i);
+    return r;
+  }
+
+  function setBusy(b) {
+    busy = b;
+    playBtn.disabled = b;
+    makeBtn.disabled = b;
+    stopBtn.disabled = !b;
+    document.querySelectorAll('[data-play]').forEach(function (x) { x.disabled = b; });
+  }
+
+  function safePlay(el) {
+    var p = el.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+
+  // Start playback inside the user's tap, which mobile browsers require.
+  function unlock(l) {
+    var els = [];
+    l.forEach(function (s) {
+      if (s.media.kind === 'video') els.push(s.media.el);
+      if (s.audio) els.push(s.audio.el);
+    });
+    var jobs = els.map(function (el) {
+      el.muted = true;
+      var p;
+      try { p = el.play(); } catch (e) { p = null; }
+      return Promise.resolve(p).then(function () {
+        el.pause(); el.currentTime = 0;
+      }, function () {}).then(function () { el.muted = false; });
+    });
+    var timeout = new Promise(function (res) { setTimeout(res, 1500); });
+    return Promise.race([Promise.all(jobs), timeout]);
+  }
+
+  function speak(text) {
+    if (!('speechSynthesis' in window) || !text) return;
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = langSel.value === 'en' ? 'en-US' : 'ar-SA';
+    u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  }
+
+  function canRecord() {
+    return !!(window.MediaRecorder && canvas.captureStream);
+  }
+
+  function startRecorder() {
+    chunks = [];
+    var stream = new MediaStream();
+    canvas.captureStream(30).getVideoTracks().forEach(function (t) { stream.addTrack(t); });
+    if (audioDest) audioDest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+    var types = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    var mime = types.filter(function (m) { return MediaRecorder.isTypeSupported(m); })[0];
+    try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+    catch (e) { recorder = new MediaRecorder(stream); }
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = onRecorded;
+    recorder.start(500);
+  }
+
+  // ---------- Main play ----------
+  function play(l, record) {
+    if (busy || playing) return;
+    if (!l.length) { errEl.textContent = 'ارفع فيديو أو صورة لمشهد واحد على الأقل'; return; }
+    errEl.textContent = '';
+    warnEl.textContent = '';
+    var missingText = l.filter(function (s) { return !s.text; }).length;
+    if (missingText) warnEl.textContent = 'تنبيه: في ' + missingText + ' مشهد من غير نص ترجمة';
+
+    if (record && !canRecord()) {
+      errEl.textContent = 'المتصفح ده ما بيدعمش تسجيل الفيديو. جرّب Chrome على أندرويد أو Safari محدّث على الآيفون';
+      return;
+    }
+
+    setBusy(true);
+    ensureAudio();                 // must run synchronously inside the tap
+    var unlocked = unlock(l);      // must start synchronously inside the tap
+
+    unlocked.then(function () {
+      l.forEach(function (s) {
+        if (s.media.kind === 'video') wire(s.media.el, origGain);
+        if (s.audio) wire(s.audio.el, narGain);
+      });
+
+      list = l;
+      totalMs = l.reduce(function (a, s) { return a + s.dur; }, 0);
+      curIdx = -1;
+      preview.classList.add('hidden');
+
+      if (record) {
+        try { startRecorder(); }
+        catch (e) {
+          errEl.textContent = 'تعذّر بدء التسجيل على الجهاز ده';
+          setBusy(false); return;
+        }
+      } else {
+        recorder = null;
+      }
+
+      playing = true;
+      startT = performance.now();
+      statusEl.textContent = record ? 'جاري تسجيل الفيديو...' : 'جاري تشغيل المعاينة...';
+      rafId = requestAnimationFrame(frame);
+    });
+  }
+
+  // ---------- Drawing ----------
+  function wrapText(str, maxWidth) {
+    var words = str.split(' '), lines = [], line = '';
+    words.forEach(function (w) {
+      var test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+      else line = test;
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+  function drawMedia(m, alpha) {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    if (m) {
+      var el = m.el;
+      var sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight;
+      if (sw && sh) {
+        var r = Math.min(W / sw, H / sh), dw = sw * r, dh = sh * r;
+        ctx.drawImage(el, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function drawSubtitle(text, alpha) {
+    if (!text || alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = 'bold 40px Tahoma, Arial, sans-serif';
+    ctx.direction = /[\u0600-\u06FF]/.test(text) ? 'rtl' : 'ltr';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var lines = wrapText(text, W - 260);
+    var lineH = 58, padY = 22, boxH = lines.length * lineH + padY * 2, top = H - boxH - 36;
+    ctx.fillStyle = 'rgba(10,10,20,0.7)';
+    roundRect(90, top, W - 180, boxH, 18);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    lines.forEach(function (ln, i) { ctx.fillText(ln, W / 2, top + padY + lineH / 2 + i * lineH); });
+    ctx.restore();
+  }
+
+  // ---------- Frame loop ----------
+  function frame(now) {
+    if (!playing) return;
+    var elapsed = now - startT;
+    if (elapsed >= totalMs) { finish(); return; }
+
+    var acc = 0, idx = list.length - 1, local = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (elapsed < acc + list[i].dur) { idx = i; local = elapsed - acc; break; }
+      acc += list[i].dur;
+    }
+    var s = list[idx];
+
+    if (idx !== curIdx) {
+      list.forEach(function (o, j) {
+        if (j !== idx) {
+          if (o.media.kind === 'video') o.media.el.pause();
+          if (o.audio) o.audio.el.pause();
+        }
+      });
+      curIdx = idx;
+      if (s.media.kind === 'video') { s.media.el.currentTime = 0; safePlay(s.media.el); }
+      if (s.audio) { s.audio.el.currentTime = 0; safePlay(s.audio.el); }
+      else speak(s.text);
+      sceneInfo.textContent = 'مشهد ' + (s.i + 1) + ' (' + (idx + 1) + ' من ' + list.length + ')';
+    }
+
+    var fadeIn = Math.min(1, local / FADE);
+    var fadeOut = Math.min(1, (s.dur - local) / FADE);
+    var alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+    var textAlpha = Math.min(1, local / (FADE * 1.5), (s.dur - local) / FADE);
+
+    drawMedia(s.media, alpha);
+    drawSubtitle(s.text, Math.max(0, textAlpha));
+
+    bar.style.width = (elapsed / totalMs * 100).toFixed(1) + '%';
+    timeInfo.textContent = fmtTime(elapsed) + ' / ' + fmtTime(totalMs);
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function finish() {
+    if (!playing) return;
+    playing = false;
+    cancelAnimationFrame(rafId);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    list.forEach(function (s) {
+      if (s.media.kind === 'video') s.media.el.pause();
+      if (s.audio) s.audio.el.pause();
+    });
+    bar.style.width = '100%';
+    timeInfo.textContent = fmtTime(totalMs) + ' / ' + fmtTime(totalMs);
+    if (recorder && recorder.state !== 'inactive') {
+      statusEl.textContent = 'جاري حفظ الفيديو...';
+      recorder.stop();           // onRecorded will finish the UI
+    } else {
+      recorder = null;
+      statusEl.textContent = 'انتهت المعاينة';
+      setBusy(false);
+    }
+  }
+
+  function onRecorded() {
+    var type = (recorder && recorder.mimeType) || 'video/webm';
+    recorder = null;
+    if (!chunks.length) {
+      errEl.textContent = 'ما اتسجلش أي محتوى. جرّب Chrome على أندرويد أو Safari محدّث';
+      statusEl.textContent = '';
+      setBusy(false);
+      return;
+    }
+    lastBlob = new Blob(chunks, { type: type });
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+    downloadUrl = URL.createObjectURL(lastBlob);
+    downloadExt = type.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+    preview.src = downloadUrl;
+    preview.classList.remove('hidden');
+    downloadBtn.disabled = false;
+    var dl = $('dlLink');
+    dl.href = downloadUrl;
+    dl.setAttribute('download', 'video.' + downloadExt);
+    dl.classList.remove('hidden');
+    statusEl.textContent = 'تم إنشاء الفيديو. تقدر تشغله أو تحمله';
+    setBusy(false);
+  }
+
+  // ---------- Buttons ----------
+  playBtn.addEventListener('click', function () {
+    play(buildList(allSceneIdx()), false);
+  });
+  makeBtn.addEventListener('click', function () {
+    play(buildList(allSceneIdx()), true);
+  });
+  stopBtn.addEventListener('click', function () {
+    if (playing) finish();
+  });
+
+  // On phones, the share sheet saves to Photos/Files; otherwise fall back to a download link.
+  downloadBtn.addEventListener('click', function () {
+    if (!lastBlob) return;
+    var name = 'video.' + downloadExt;
+    var file = null;
+    try { file = new File([lastBlob], name, { type: lastBlob.type }); } catch (e) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'الفيديو' }).catch(function () {});
+      return;
+    }
+    var a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    try { a.click(); } catch (e) {}
+    setTimeout(function () { a.remove(); }, 0);
+    // If nothing happened (some Android viewers block blob downloads), the visible link stays available.
+    errEl.textContent = 'لو ما اتحمّلش الفيديو، استخدم الرابط اللي تحت الأزرار';
+  });
+
+  // ---------- Projects (saved on this device in IndexedDB) ----------
+  var DB_NAME = 'videoMakerDB', STORE = 'projects', currentProjectId = null;
+  var projNameInp = $('projName'), projSel = $('projList'), projMsg = $('projMsg');
+
+  function openDB() {
+    return new Promise(function (res, rej) {
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore(STORE, { keyPath: 'id' }); };
+      req.onsuccess = function () { res(req.result); };
+      req.onerror = function () { rej(req.error); };
+    });
+  }
+  function dbDo(mode, fn) {
+    return openDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(STORE, mode);
+        var req = fn(tx.objectStore(STORE));
+        tx.oncomplete = function () { db.close(); res(req ? req.result : undefined); };
+        tx.onerror = function () { db.close(); rej(tx.error); };
+        tx.onabort = function () { db.close(); rej(tx.error || new Error('aborted')); };
+      });
+    });
+  }
+
+  function hasContent() {
+    return scenes.some(function (s) { return s && s.media; });
+  }
+
+  function snapshot() {
+    return {
+      id: currentProjectId || ('p' + Date.now()),
+      name: projNameInp.value.trim() || 'مشروع بدون اسم',
+      updated: Date.now(),
+      count: +sceneCount.value,
+      origVol: +origVol.value,
+      narVol: +narVol.value,
+      lang: langSel.value,
+      scenes: scenes.map(function (s) {
+        return {
+          text: s.text || '',
+          media: s.media && s.media.file ? { file: s.media.file, name: s.media.file.name } : null,
+          audio: s.audio && s.audio.file ? { file: s.audio.file, name: s.audio.file.name } : null
+        };
+      })
+    };
+  }
+
+  function refreshList() {
+    return dbDo('readonly', function (st) { return st.getAll(); }).then(function (all) {
+      all = (all || []).sort(function (a, b) { return b.updated - a.updated; });
+      projSel.innerHTML = '';
+      var none = document.createElement('option');
+      none.value = ''; none.textContent = '— اختر مشروع —';
+      projSel.appendChild(none);
+      all.forEach(function (p) {
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.name + ' (' + p.count + ' مشاهد)';
+        if (p.id === currentProjectId) o.selected = true;
+        projSel.appendChild(o);
+      });
+    });
+  }
+
+  function saveProject() {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    var p = snapshot();
+    return dbDo('readwrite', function (st) { return st.put(p); }).then(function () {
+      currentProjectId = p.id;
+      projMsg.textContent = 'تم حفظ "' + p.name + '" ✓';
+      return refreshList();
+    }).catch(function (e) {
+      projMsg.textContent = 'تعذّر الحفظ: ' + (e && e.message ? e.message : e);
+    });
+  }
+
+  function openProject(id) {
+    return dbDo('readonly', function (st) { return st.get(id); }).then(function (p) {
+      if (!p) throw new Error('المشروع ده مش موجود');
+      scenes.forEach(function (s) { releaseEls(s); });
+      scenes = [];
+      currentProjectId = p.id;
+      projNameInp.value = p.name;
+      origVol.value = p.origVol; narVol.value = p.narVol;
+      $('origVal').textContent = Math.round(p.origVol * 100) + '%';
+      $('narVal').textContent = Math.round(p.narVol * 100) + '%';
+      if (origGain) origGain.gain.value = p.origVol;
+      if (narGain) narGain.gain.value = p.narVol;
+      langSel.value = p.lang || 'ar';
+      sceneCount.value = p.count;
+
+      return Promise.all(p.scenes.map(function (s) {
+        var mediaP = s.media
+          ? loadMedia(new File([s.media.file], s.media.name, { type: s.media.file.type })).then(function (m) { m.file = s.media.file; return m; })
+          : Promise.resolve(null);
+        var audioP = s.audio
+          ? loadAudio(new File([s.audio.file], s.audio.name, { type: s.audio.file.type })).then(function (a) { a.file = s.audio.file; return a; })
+          : Promise.resolve(null);
+        return Promise.all([mediaP, audioP]).then(function (r) {
+          return { media: r[0], audio: r[1], text: s.text };
+        }, function () {
+          return { media: null, audio: null, text: s.text };
+        });
+      }));
+    }).then(function (arr) {
+      scenes = arr;
+      renderScenes();
+      projMsg.textContent = 'تم فتح "' + projNameInp.value + '" ✓';
+    });
+  }
+
+  function newProject() {
+    scenes.forEach(function (s) { releaseEls(s); });
+    scenes = [];
+    currentProjectId = null;
+    projNameInp.value = '';
+    renderScenes();
+    projMsg.textContent = 'مشروع جديد. اكتب اسمه واحفظه لما تخلص';
+    refreshList();
+  }
+
+  function deleteProject(id) {
+    if (!confirm('تحذف المشروع ده نهائياً؟')) return;
+    dbDo('readwrite', function (st) { return st.delete(id); }).then(function () {
+      if (currentProjectId === id) { currentProjectId = null; }
+      projMsg.textContent = 'تم حذف المشروع';
+      return refreshList();
+    }).catch(function (e) {
+      projMsg.textContent = 'تعذّر الحذف: ' + (e && e.message ? e.message : e);
+    });
+  }
+
+  $('saveProjBtn').addEventListener('click', saveProject);
+  $('newProjBtn').addEventListener('click', newProject);
+  $('openProjBtn').addEventListener('click', function () {
+    if (!projSel.value) { projMsg.textContent = 'اختار مشروع من القائمة الأول'; return; }
+    openProject(projSel.value).catch(function (e) { projMsg.textContent = 'تعذّر الفتح: ' + (e && e.message ? e.message : e); });
+  });
+  $('delProjBtn').addEventListener('click', function () {
+    if (!projSel.value) { projMsg.textContent = 'اختار مشروع من القائمة الأول'; return; }
+    deleteProject(projSel.value);
+  });
+
+  // Auto-save when the user leaves the page or switches apps (this is what stops work from vanishing)
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && hasContent()) saveProject();
+  });
+  window.addEventListener('pagehide', function () {
+    if (hasContent()) saveProject();
+  });
+
+  renderScenes();
+  refreshList();
+  if (!canRecord()) warnEl.textContent = 'تنبيه: المتصفح ده ممكن ما يدعمش التسجيل. جرّب Chrome أو Safari محدّث';
+})();
+</script>
+</body>
+</html>
